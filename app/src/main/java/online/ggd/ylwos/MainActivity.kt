@@ -10,58 +10,151 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : Activity() {
-    private val backgroundColor = Color.rgb(12, 18, 34)
+    private val preferences by lazy { getSharedPreferences("ylw_preferences", MODE_PRIVATE) }
+    private val isLightTheme get() = preferences.getBoolean("light_theme", false)
+    private val backgroundColor get() = if (isLightTheme) Color.rgb(239, 244, 250) else Color.rgb(12, 18, 34)
+    private val foregroundColor get() = if (isLightTheme) Color.rgb(22, 32, 48) else Color.WHITE
+    private val secondaryColor get() = if (isLightTheme) Color.rgb(82, 96, 116) else Color.LTGRAY
+    private val cardColor get() = if (isLightTheme) Color.rgb(218, 229, 243) else Color.rgb(38, 57, 88)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = backgroundColor
-        window.navigationBarColor = backgroundColor
         showHome()
     }
 
+    override fun onResume() {
+        super.onResume()
+        window.statusBarColor = backgroundColor
+        window.navigationBarColor = backgroundColor
+    }
+
     private fun showHome() {
-        val root = LinearLayout(this).apply {
+        window.statusBarColor = backgroundColor
+        window.navigationBarColor = backgroundColor
+
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(28), dp(24), dp(20))
+            setPadding(dp(22), dp(24), dp(22), dp(20))
             background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
-                intArrayOf(backgroundColor, Color.rgb(25, 39, 67))
+                intArrayOf(backgroundColor, if (isLightTheme) Color.rgb(220, 232, 247) else Color.rgb(25, 39, 67))
             )
         }
-        root.addView(TextView(this).apply {
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        page.addView(TextView(this).apply {
             text = "YouLasnetWave"
             textSize = 28f
-            setTextColor(Color.WHITE)
+            setTextColor(foregroundColor)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         })
-        root.addView(TextView(this).apply {
+        page.addView(TextView(this).apply {
             text = "Твоя адаптивная главная"
             textSize = 14f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dp(6), 0, dp(24))
+            setTextColor(secondaryColor)
+            setPadding(0, dp(5), 0, dp(24))
         })
-        root.addView(TextView(this).apply {
+
+        val date = SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date())
+        page.addView(TextView(this).apply {
             text = "Добро пожаловать"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(18))
+            textSize = 23f
+            setTextColor(foregroundColor)
+            typeface = Typeface.DEFAULT_BOLD
         })
-        root.addView(makeButton("Все приложения").apply {
-            setOnClickListener { showAppDrawer() }
-        }, matchWidth())
-        root.addView(TextView(this).apply {
-            text = "Wave AI · персонализация появится в следующих версиях"
+        page.addView(TextView(this).apply {
+            text = date.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale("ru")) else it.toString() }
+            textSize = 14f
+            setTextColor(secondaryColor)
+            setPadding(0, dp(5), 0, dp(22))
+        })
+
+        val columns = if (resources.configuration.screenWidthDp >= 600) 3 else 2
+        val grid = GridLayout(this).apply {
+            columnCount = columns
+            rowCount = 2
+            useDefaultMargins = false
+        }
+        val actions = listOf(
+            "▦\nВсе приложения" to { showAppDrawer() },
+            "◐\nСменить тему" to {
+                preferences.edit().putBoolean("light_theme", !isLightTheme).apply()
+                showHome()
+            },
+            "✦\nПерсонализация" to {
+                Toast.makeText(this, "Адаптивная сетка включена. Дополнительные настройки появятся позже.", Toast.LENGTH_LONG).show()
+            },
+            "ⓘ\nО проекте" to { showAbout() }
+        )
+        actions.forEach { (label, action) ->
+            val tile = Button(this).apply {
+                text = label
+                textSize = 16f
+                isAllCaps = false
+                gravity = Gravity.CENTER
+                setTextColor(foregroundColor)
+                background = roundedBackground(cardColor)
+                setPadding(dp(8), dp(18), dp(8), dp(18))
+                setOnClickListener { action() }
+            }
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(112)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            grid.addView(tile, params)
+        }
+        page.addView(grid)
+        page.addView(TextView(this).apply {
+            text = "Wave AI · интеллектуальная персонализация находится в разработке"
             textSize = 13f
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dp(18), 0, 0)
+            setTextColor(secondaryColor)
+            setPadding(0, dp(22), 0, dp(8))
         })
-        setContentView(root)
+        page.addView(TextView(this).apply {
+            text = "YouLasnetWave OS 0.2.0"
+            textSize = 12f
+            setTextColor(secondaryColor)
+        })
+        scroll.addView(page)
+        content.addView(scroll, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+        ))
+        setContentView(content)
+    }
+
+    private fun showAbout() {
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(28), dp(24), dp(20))
+            setBackgroundColor(backgroundColor)
+        }
+        page.addView(TextView(this).apply {
+            text = "О YouLasnetWave OS"
+            textSize = 25f
+            setTextColor(foregroundColor)
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        page.addView(TextView(this).apply {
+            text = "Версия 0.2.0\nАвтор: 777GDONLINE\n\nYouLasnetWave OS — Android-оболочка, которая дополняет установленную систему и не заменяет заводскую прошивку. Настройки темы хранятся локально на устройстве."
+            textSize = 16f
+            setTextColor(secondaryColor)
+            setPadding(0, dp(18), 0, dp(24))
+        })
+        page.addView(makeButton("Назад").apply { setOnClickListener { showHome() } })
+        setContentView(page)
     }
 
     private fun showAppDrawer() {
@@ -73,7 +166,7 @@ class MainActivity : Activity() {
         container.addView(TextView(this).apply {
             text = "Приложения"
             textSize = 26f
-            setTextColor(Color.WHITE)
+            setTextColor(foregroundColor)
             typeface = Typeface.DEFAULT_BOLD
         })
         val scroll = ScrollView(this)
@@ -88,7 +181,7 @@ class MainActivity : Activity() {
         if (apps.isEmpty()) {
             list.addView(TextView(this).apply {
                 text = "Не удалось получить список приложений."
-                setTextColor(Color.WHITE)
+                setTextColor(foregroundColor)
                 textSize = 15f
             })
         } else {
@@ -117,12 +210,14 @@ class MainActivity : Activity() {
         text = label
         textSize = 15f
         isAllCaps = false
-        setTextColor(Color.WHITE)
-        background = GradientDrawable().apply {
-            setColor(Color.rgb(38, 57, 88))
-            cornerRadius = dp(16).toFloat()
-        }
+        setTextColor(foregroundColor)
+        background = roundedBackground(cardColor)
         setPadding(dp(16), dp(10), dp(16), dp(10))
+    }
+
+    private fun roundedBackground(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(16).toFloat()
     }
 
     private fun matchWidth() = LinearLayout.LayoutParams(
